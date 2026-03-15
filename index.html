@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Task Organizer</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --primary: #5c67f2;
+            --high: #ff4d4d;
+            --medium: #ffa500;
+            --low: #4db8ff;
+            --bg: #f4f4f9;
+        }
+
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); display: flex; justify-content: center; padding: 20px; }
+        .container { background: white; width: 100%; max-width: 450px; padding: 25px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+        
+        h2 { margin-top: 0; color: #333; }
+
+        /* Progress Bar */
+        .progress-wrapper { margin-bottom: 20px; }
+        .progress-container { background: #eee; border-radius: 10px; height: 12px; width: 100%; overflow: hidden; }
+        #progressBar { background: #4caf50; height: 100%; width: 0%; transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        #progressText { font-size: 0.85em; color: #666; display: block; margin-top: 8px; font-weight: bold; }
+
+        /* Inputs */
+        .input-group { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        input, select { padding: 10px; border: 1px solid #ddd; border-radius: 6px; outline: none; }
+        input[type="text"] { flex: 1; min-width: 200px; }
+        button { padding: 10px 15px; border: none; border-radius: 6px; background: var(--primary); color: white; cursor: pointer; font-weight: bold; transition: opacity 0.2s; }
+        button:hover { opacity: 0.9; }
+        .btn-secondary { background: #e0e0e0; color: #333; }
+        .btn-danger { background: var(--high); }
+
+        /* Task List */
+        #taskList { padding: 0; margin-top: 20px; }
+        li { list-style: none; background: #fff; margin-bottom: 10px; padding: 12px; border-radius: 8px; display: flex; align-items: center; gap: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.03); border-left: 5px solid #ddd; }
+        .completed span { text-decoration: line-through; color: #aaa; }
+        
+        .priority-high { border-left-color: var(--high); }
+        .priority-medium { border-left-color: var(--medium); }
+        .priority-low { border-left-color: var(--low); }
+
+        .category-tag { font-size: 0.7em; background: #f0f0f0; padding: 3px 8px; border-radius: 12px; color: #777; margin-left: auto; }
+        .delete-btn { background: none; color: #ccc; font-size: 18px; padding: 0; }
+        .delete-btn:hover { color: var(--high); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>My Tasks</h2>
+
+    <div class="progress-wrapper">
+        <div class="progress-container">
+            <div id="progressBar"></div>
+        </div>
+        <span id="progressText">0% Completed</span>
+    </div>
+
+    <input type="text" id="searchInput" onkeyup="filterTasks()" placeholder="Search tasks..." style="width: 100%; box-sizing: border-box; margin-bottom: 15px;">
+
+    <div class="input-group">
+        <input type="text" id="taskInput" placeholder="What's next?">
+        <select id="priorityInput">
+            <option value="high">High</option>
+            <option value="medium" selected>Med</option>
+            <option value="low">Low</option>
+        </select>
+        <select id="categoryInput">
+            <option value="Work">Work</option>
+            <option value="Personal">Personal</option>
+            <option value="Health">Health</option>
+        </select>
+        <button onclick="addTask()">Add</button>
+    </div>
+
+    <div class="input-group">
+        <button class="btn-secondary" onclick="sortTasks()">Sort Priority</button>
+        <button class="btn-danger" onclick="clearCompleted()">Clear Finished</button>
+    </div>
+
+    <ul id="taskList"></ul>
+</div>
+
+<script>
+    window.onload = loadTasks;
+
+    function addTask() {
+        const input = document.getElementById('taskInput');
+        const priority = document.getElementById('priorityInput').value;
+        const category = document.getElementById('categoryInput').value;
+        if (input.value.trim() === '') return;
+
+        createTaskElement(input.value, false, priority, category);
+        saveTasks();
+        updateProgressBar();
+        input.value = '';
+    }
+
+    function createTaskElement(text, isCompleted, priority, category) {
+        const li = document.createElement('li');
+        li.className = `priority-${priority} ${isCompleted ? 'completed' : ''}`;
+        li.dataset.priority = priority;
+        li.dataset.category = category;
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = isCompleted;
+        cb.onchange = () => {
+            li.classList.toggle('completed', cb.checked);
+            saveTasks();
+            updateProgressBar();
+        };
+
+        const span = document.createElement('span');
+        span.textContent = text;
+
+        const catTag = document.createElement('span');
+        catTag.className = 'category-tag';
+        catTag.textContent = category;
+
+        const delBtn = document.createElement('button');
+        delBtn.innerHTML = '&times;';
+        delBtn.className = 'delete-btn';
+        delBtn.onclick = () => { li.remove(); saveTasks(); updateProgressBar(); };
+
+        li.append(cb, span, catTag, delBtn);
+        document.getElementById('taskList').appendChild(li);
+        updateProgressBar();
+    }
+
+    function updateProgressBar() {
+        const total = document.querySelectorAll('#taskList li').length;
+        const done = document.querySelectorAll('#taskList li.completed').length;
+        const progress = total === 0 ? 0 : Math.round((done / total) * 100);
+        
+        document.getElementById('progressBar').style.width = progress + '%';
+        document.getElementById('progressText').textContent = `${progress}% Completed (${done}/${total})`;
+
+        if (progress === 100 && total > 0) {
+            confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+        }
+    }
+
+    function saveTasks() {
+        const tasks = [];
+        document.querySelectorAll('#taskList li').forEach(li => {
+            tasks.push({
+                text: li.querySelector('span').textContent,
+                completed: li.querySelector('input').checked,
+                priority: li.dataset.priority,
+                category: li.dataset.category
+            });
+        });
+        localStorage.setItem('proTasksData', JSON.stringify(tasks));
+    }
+
+    function loadTasks() {
+        const saved = JSON.parse(localStorage.getItem('proTasksData') || '[]');
+        saved.forEach(t => createTaskElement(t.text, t.completed, t.priority, t.category));
+    }
+
+    function filterTasks() {
+        const q = document.getElementById('searchInput').value.toLowerCase();
+        document.querySelectorAll('#taskList li').forEach(li => {
+            const match = li.innerText.toLowerCase().includes(q);
+            li.style.display = match ? "flex" : "none";
+        });
+    }
+
+    function sortTasks() {
+        const list = document.getElementById('taskList');
+        const items = Array.from(list.children);
+        const map = { high: 3, medium: 2, low: 1 };
+        items.sort((a, b) => map[b.dataset.priority] - map[a.dataset.priority]);
+        items.forEach(i => list.appendChild(i));
+    }
+
+    function clearCompleted() {
+        document.querySelectorAll('#taskList li.completed').forEach(li => li.remove());
+        saveTasks();
+        updateProgressBar();
+    }
+</script>
+
+</body>
+</html>
